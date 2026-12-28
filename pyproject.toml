@@ -1,0 +1,21 @@
+[project]
+name = "gpuindex"
+version = "0.1.0"
+description = "Open, reproducible price index for GPU compute and an implied collateral value for the hardware."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []  # stdlib only, on purpose: anyone can audit and rerun it
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+gpuindex = "gpuindex.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["gpuindex*"]
