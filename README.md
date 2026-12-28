@@ -5,7 +5,7 @@ the hardware behind it.
 
 Anyone lending against GPUs has to answer one question: what is this H100
 worth in three years? Today the answers sit in private spreadsheets. This
-project publishes the inputs (the raw prices), the method (about 500 lines of
+project publishes the inputs (the raw prices), the method (about 650 lines of
 stdlib Python, docstrings included) and the output, so anyone can check them.
 
 ```
