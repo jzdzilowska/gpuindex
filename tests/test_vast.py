@@ -52,3 +52,73 @@ def test_collect_flags_slices_it_cannot_split():
     obs, meta = vast.collect(["B200"], T, get=fake)
     assert meta["models"]["B200"]["truncated_slices"]
     assert len(obs) == 64
+
+
+class _Resp:
+    def __init__(self, body):
+        self.body = json.dumps(body).encode()
+
+    def __enter__(self):
+        import io
+        return io.BytesIO(self.body)
+
+    def __exit__(self, *a):
+        return False
+
+
+def _http_error(code, retry_after=None):
+    import email.message
+    import urllib.error
+    h = email.message.Message()
+    if retry_after is not None:
+        h["Retry-After"] = retry_after
+    return urllib.error.HTTPError("u", code, "err", h, None)
+
+
+def test_fetch_retries_rate_limits_and_honours_retry_after():
+    calls, waits = [], []
+
+    def opener(req, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise _http_error(429, "7")
+        if len(calls) == 2:
+            raise _http_error(503)
+        return _Resp({"offers": [{"id": 1}]})
+
+    out = vast.fetch({}, pause=0, sleep=waits.append, opener=opener)
+    assert out == [{"id": 1}]
+    assert waits == [7.0, 4.0, 0]  # Retry-After, then backoff, then the pause
+
+
+def test_fetch_gives_up_and_does_not_retry_client_errors():
+    import urllib.error
+    import pytest
+
+    def always_429(req, timeout):
+        raise _http_error(429)
+
+    with pytest.raises(urllib.error.HTTPError):
+        vast.fetch({}, retries=2, sleep=lambda s: None, opener=always_429)
+
+    n = []
+
+    def bad_request(req, timeout):
+        n.append(1)
+        raise _http_error(400)
+
+    with pytest.raises(urllib.error.HTTPError):
+        vast.fetch({}, sleep=lambda s: None, opener=bad_request)
+    assert len(n) == 1
+
+
+def test_one_failing_model_is_left_out_not_fatal():
+    def fake(filters):
+        if filters["gpu_name"]["eq"] == "B200":
+            raise RuntimeError("boom")
+        return [{"id": 1, "gpu_name": "RTX 4090", "num_gpus": 1, "dph_base": 0.5}]
+
+    obs, meta = vast.collect(["B200", "RTX 4090"], T, get=fake)
+    assert [o.gpu_model for o in obs] == ["RTX 4090"]
+    assert "boom" in meta["models"]["B200"]["error"]
+    assert "error" not in meta["models"]["RTX 4090"]

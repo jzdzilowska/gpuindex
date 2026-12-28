@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
@@ -31,13 +32,47 @@ MAX_PRICE = 1000.0
 Fetch = Callable[[dict], List[dict]]
 
 
-def fetch(filters: dict, timeout: float = 60.0, pause: float = 0.5) -> List[dict]:
+PAUSE = 1.5  # seconds between requests; shared CI machines get rate-limited
+RETRIES = 6
+MAX_WAIT = 120.0
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+def _wait_for(err: Exception, attempt: int) -> float:
+    """Seconds to wait before retrying: the server's Retry-After if it
+    gives one in seconds, otherwise exponential backoff (2, 4, 8, ...)."""
+    headers = getattr(err, "headers", None)
+    retry_after = headers.get("Retry-After") if headers else None
+    if retry_after:
+        try:
+            return min(MAX_WAIT, max(0.0, float(retry_after)))
+        except ValueError:
+            pass  # an HTTP date; fall back to backoff
+    return min(MAX_WAIT, 2.0 ** (attempt + 1))
+
+
+def fetch(
+    filters: dict, timeout: float = 60.0, pause: float = PAUSE,
+    retries: int = RETRIES, sleep: Callable[[float], None] = time.sleep,
+    opener: Callable = urllib.request.urlopen,
+) -> List[dict]:
     url = URL + urllib.parse.quote(json.dumps(filters))
     req = urllib.request.Request(url, headers={"User-Agent": "gpuindex/0.1"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = json.load(resp)
-    time.sleep(pause)  # be polite: this is someone else's free endpoint
-    return body.get("offers", [])
+    for attempt in range(retries + 1):
+        try:
+            with opener(req, timeout=timeout) as resp:
+                body = json.load(resp)
+            sleep(pause)  # be polite: this is someone else's free endpoint
+            return body.get("offers", [])
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUS or attempt == retries:
+                raise
+            sleep(_wait_for(e, attempt))
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt == retries:
+                raise
+            sleep(_wait_for(e, attempt))
+    raise AssertionError("unreachable")
 
 
 def parse_offer(offer: dict, observed_at: str) -> Optional[Observation]:
@@ -93,7 +128,14 @@ def collect(
     for model in models:
         offers: Dict[str, dict] = {}
         m = {"requests": 0, "truncated_slices": []}
-        _collect_model(model, get, 0.0, MAX_PRICE, offers, m)
+        try:
+            _collect_model(model, get, 0.0, MAX_PRICE, offers, m)
+        except Exception as e:  # noqa: BLE001 - one model must not sink the run
+            # Drop the model entirely: half of its price slices would give a
+            # biased index value, which is worse than no value.
+            m.update(error=f"{type(e).__name__}: {e}", offers=0, kept=0)
+            meta["models"][model] = m
+            continue
         parsed = [parse_offer(o, observed_at) for o in offers.values()]
         kept = [p for p in parsed if p is not None]
         m["offers"] = len(offers)

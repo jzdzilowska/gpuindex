@@ -22,11 +22,18 @@ def _now() -> str:
 def cmd_collect(a) -> int:
     t = _now()
     obs, meta = vast.collect(a.models or DEFAULT_VAST_MODELS, t)
-    n = store.save(store.connect(a.db), obs, meta)
-    path = store.write_raw(a.raw_dir, obs, meta)
+    failed = 0
     for model, m in meta["models"].items():
         flag = "  (some slices still capped)" if m["truncated_slices"] else ""
+        if "error" in m:
+            failed += 1
+            flag = f"  FAILED, left out: {m['error']}"
         print(f"{model:<12} {m['kept']:>5} offers  {m['requests']:>3} requests{flag}")
+    if failed == len(meta["models"]):
+        print("every model failed; nothing saved", file=sys.stderr)
+        return 1
+    n = store.save(store.connect(a.db), obs, meta)
+    path = store.write_raw(a.raw_dir, obs, meta)
     print(f"saved {n} observations at {t} -> {path}")
     return 0
 
