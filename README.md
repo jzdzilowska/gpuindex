@@ -8,7 +8,7 @@ median price per GPU model, and estimates one GPU's value from the rent it
 can earn. It's standard-library Python only, and every number traces back to
 the listings it came from.
 
-The full write-up, covering how it works and what went wrong along the way:
+The full write-up, covering the method and what actually drives the valuation:
 [Valuing GPU Collateral from Open Rental Data](https://www.zdzilowska.com/#/projects/gpuindex)
 
 ```bash
