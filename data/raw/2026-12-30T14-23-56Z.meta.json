@@ -1,0 +1,90 @@
+{
+ "models": {
+  "A100 PCIE": {
+   "kept": 70,
+   "offers": 70,
+   "requests": 19,
+   "truncated_slices": []
+  },
+  "A100 SXM4": {
+   "kept": 77,
+   "offers": 77,
+   "requests": 19,
+   "truncated_slices": []
+  },
+  "B200": {
+   "kept": 34,
+   "offers": 34,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "B300": {
+   "kept": 46,
+   "offers": 46,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "H100 NVL": {
+   "kept": 2,
+   "offers": 2,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "H100 PCIE": {
+   "kept": 2,
+   "offers": 2,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "H100 SXM": {
+   "kept": 10,
+   "offers": 10,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "H200": {
+   "kept": 14,
+   "offers": 14,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "H200 NVL": {
+   "kept": 47,
+   "offers": 47,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "L40": {
+   "kept": 4,
+   "offers": 4,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "L40S": {
+   "kept": 19,
+   "offers": 19,
+   "requests": 1,
+   "truncated_slices": []
+  },
+  "RTX 3090": {
+   "kept": 184,
+   "offers": 184,
+   "requests": 27,
+   "truncated_slices": []
+  },
+  "RTX 4090": {
+   "kept": 343,
+   "offers": 343,
+   "requests": 33,
+   "truncated_slices": []
+  },
+  "RTX 5090": {
+   "kept": 199,
+   "offers": 199,
+   "requests": 25,
+   "truncated_slices": []
+  }
+ },
+ "observed_at": "2026-12-30T14:23:56Z",
+ "source": "vast.ai"
+}
